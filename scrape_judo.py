@@ -1,4 +1,10 @@
-"""Agente Judo – risultati IJF (versione 2.1 del 16/11/2026, scheda 19)
+"""Agente Judo – risultati IJF (versione 2.2 del 08/12/2026, scheda 19)
+
+Versione 2.2 (08/12/2026): entrano anche i World Judo Masters, dal Masters di Dushanbe 2026
+(id IJF 3343, 18-20/12/2026). L'IJF li registra con rank_name "Masters": quegli incontri vengono
+scritti con "Tipo Torneo" = "World Masters". Gli altri tornei con "Masters" nel nome (per esempio il
+"Deaf Judo Masters" di Losanna, rank_name "Other events") restano esclusi.
+Nessun'altra modifica rispetto alla versione 2.1.
 
 Versione 2.1 (16/11/2026): l'API di Notion restituisce al massimo 10.000 righe per ricerca.
 La lettura delle righe già presenti (leggi_righe_esistenti) è divisa in 14 ricerche, una per
@@ -12,10 +18,10 @@ Legge dal sito ufficiale della federazione mondiale (data.ijf.org) i risultati, 
 incontro, dei tornei senior individuali e li scrive nel database Notion "🥋 Agente Judo".
 Per ogni torneo passa in rassegna le 14 categorie di peso (7 uomini, 7 donne).
 
-Tornei inclusi (scheda 19, §5.1): Olimpiadi, Mondiali, Grand Slam, Grand Prix, Campionati
-continentali e Giochi continentali (European, Asian, African, Pan American, Pacific,
-Commonwealth, Mediterranean, Islamic Solidarity, Central American and Caribbean Games).
-Esclusi: World Masters, Open e Coppe continentali, gare a squadre, kata, veterani, giovanili.
+Tornei inclusi (scheda 19, §5.1): Olimpiadi, Mondiali, World Masters (dalla versione 2.2),
+Grand Slam, Grand Prix, Campionati continentali e Giochi continentali (European, Asian, African,
+Pan American, Pacific, Commonwealth, Mediterranean, Islamic Solidarity, Central American and Caribbean Games).
+Esclusi: Open e Coppe continentali, gare a squadre, kata, veterani, giovanili.
 
 Per ogni incontro scrive anche chi ha vinto (colonna "Winner") e il codice IJF dei due judoka
 ("ID IJF 1" = bianco, "ID IJF 2" = blu): servono allo script ELO (sessione 2).
@@ -231,8 +237,13 @@ def classify(c):
     # discipline diverse dal judo olimpico: judo adattato, sordi, ciechi, ne-waza
     if re.search(r"adapted|deaf|blind|ibsa|para judo|ne-?waza", testo):
         return None, "disciplina diversa (adapted, ne-waza...)"
+    # World Judo Masters (versione 2.2): l'IJF li registra con rank_name "Masters"
+    # (es. "Dushanbe World Judo Masters 2026", id 3343). Il controllo viene DOPO le esclusioni qui
+    # sopra, così un "Deaf Judo Masters" o un torneo per veterani resta fuori comunque.
+    if rank == "masters" or "world judo masters" in name or "world masters" in name:
+        return "World Masters", None
     if "masters" in testo:
-        return None, "World Masters (escluso per scelta)"
+        return None, "Masters non IJF World Masters"
     # eventi regionali sudamericani: non sono campionati continentali né Giochi dell'elenco §5.1
     if "south american" in testo:
         return None, "evento regionale (Sudamerica)"
@@ -683,6 +694,13 @@ def stampa_diagnosi(skipped):
             print(f"  - ESCLUSO ({m}) | rank='{clean(c.get('rank_name'))}' | {c.get('name')}")
     else:
         print("  nessun torneo 'Games' escluso (quelli inclusi sono nell'elenco dei tornei inclusi).")
+
+    # versione 2.2: tornei "Masters" scartati, per controllare che non manchi un World Masters
+    masters = [(m, c) for m, c in skipped if "masters" in f"{c.get('rank_name')} {c.get('name')}".lower()]
+    if masters:
+        print("\n[Masters] Tornei con 'Masters' nel nome ESCLUSI (i World Masters inclusi sono nell'elenco dei tornei inclusi):")
+        for m, c in masters:
+            print(f"  - ESCLUSO ({m}) | rank='{clean(c.get('rank_name'))}' | {c.get('name')}")
 
     print("\n[Punto 4] Turni trovati negli incontri validi (* = turno non previsto):")
     for t, n in DIAG["turni"].most_common():
